@@ -28,7 +28,7 @@ const BAND = {
     hasSurvey: false,
     isWorking: false,
     isCollapsed: false,
-    maxRows: 15,
+    maxRows: 14,
     bodyColumns: 100,
     scroll: { offset: 0, bodyRows: 10 },
     view: {},
@@ -120,6 +120,11 @@ test('parses dragged, pasted and URL paths', async () => {
 })
 
 test('copies on Enter and tells Claude as an FYI', async ($, on) => {
+  const fills: string[] = []
+  on('prompt.fill', ($, e) => {
+    fills.push(e.text)
+    return { isFilled: true, text: e.text, cursor: e.text.length }
+  })
   const session = mock.session(on)
   const runs: (readonly string[])[] = []
 
@@ -162,17 +167,26 @@ test('copies on Enter and tells Claude as an FYI', async ($, on) => {
     const field = await ui.find({ type: 'Input' })
     const key = field?.key ?? ''
     await ui.input({ key, text: '/src/a.txt /src/b.png', kind: 'change' })
-    expect(await ui.find({ type: 'Text', text: /^2 items$/ })).toBeDefined()
     expect(await ui.find({ key: 'paste:/src/a.txt' })).toBeDefined()
     expect(await ui.find({ key: 'paste:/src/b.png' })).toBeDefined()
 
-    await ui.input({ key, text: '/src/a.txt /src/b.png' })
+    // Enter copies; in the terminal so does the 🧲 Add button after the field.
+    if (surface === 'terminal') {
+      await ui.press({ key: 'add-source' })
+    } else {
+      await ui.input({ key, text: '/src/a.txt /src/b.png' })
+    }
     expect((await ui.find({ type: 'Input' }))?.key).not.toBe(key)
-    expect(await ui.find({ type: 'Text', text: /items$/ })).toBeUndefined()
+    expect(await ui.find({ key: 'paste:/src/a.txt' })).toBeUndefined()
 
     const copy = runs.find(argv => argv[0] === '/bin/sh' && argv[5] === 'keep')
     expect(copy?.slice(4)).toEqual(['/proj', 'keep', '/src/a.txt', '/src/b.png'])
     expect(await ui.find({ type: 'Text', text: 'a.txt, b 2.png' })).toBeDefined()
+
+    // 💬 Ask puts the copied items into the prompt, from the project.
+    fills.length = 0
+    await ui.press({ key: 'ask-copied' })
+    expect(fills).toEqual(['@a.txt @"b 2.png" '])
 
     await ui.press({ key: 'trash' })
     expect(runs.filter(argv => argv[0] === '/usr/bin/trash')).toEqual([])
@@ -323,7 +337,6 @@ test('an unticked pasted file leaves the list and is not copied', async ($, on) 
     await ui.press({ key: 'paste:/src/a.txt' })
     expect(await ui.find({ key: 'paste:/src/a.txt' })).toBeUndefined()
     expect(await ui.find({ key: 'paste:/src/b.png' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^1 item$/ })).toBeDefined()
 
     const field = await ui.find({ type: 'Input' })
     expect(field?.key).not.toBe(key)
@@ -661,7 +674,7 @@ test('Folders opens the folder picker and copies the folders', async ($, on) => 
   await ui.unmount()
 })
 
-test('the pasted list shows folders with a folder icon and counts items', async ($, on) => {
+test('the pasted list shows folders with a folder icon', async ($, on) => {
   on('session.root', () => ({ value: '/proj' }))
   on('process.run', () => ({ value: ran('') }))
   fakeFs(on, dir => (dir === '/src' ? ['Photos/', 'a.pdf'] : dir === '/src/Photos' ? [] : undefined))
@@ -673,7 +686,6 @@ test('the pasted list shows folders with a folder icon and counts items', async 
     await ui.input({ key, text: '/src/Photos /src/a.pdf', kind: 'change' })
     expect((await ui.find({ key: 'paste:/src/Photos' }))?.props.label).toBe('☑ 📁 Photos')
     expect((await ui.find({ key: 'paste:/src/a.pdf' }))?.props.label).toBe('☑ 📄 a.pdf')
-    expect(await ui.find({ type: 'Text', text: '2 items' })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -749,14 +761,14 @@ test('✴️ Claude opens Claude Code in a new Terminal window in the target', a
 
   const ui = await $.ui.mount({ plugin: 'file-copy-macos', surface: 'desktop', ...BAND })
   // Not installed: no Terminal window, a toast says so.
-  await ui.press({ key: 'claude-target' })
+  await ui.select({ key: 'tools', value: 'claude-target' })
   expect(scripts).toHaveLength(0)
   expect(toasts).toEqual(['Claude Code is not installed for the terminal. See claude.com/claude-code'])
 
   // Installed: run by its full path in the target; both are the script's
   // arguments, quoted by AppleScript itself.
   installed = ['claude']
-  await ui.press({ key: 'claude-target' })
+  await ui.select({ key: 'tools', value: 'claude-target' })
   expect(scripts).toHaveLength(1)
   expect(scripts[0]?.slice(-2)).toEqual(["/proj/it's here", '/Users/me/.local/bin/claude'])
   expect(scripts[0]?.join(' ')).toContain('quoted form of (item 2 of argv)')
@@ -838,7 +850,7 @@ test('💾 Chat saves the conversation as Markdown in the target, named like a s
   }))
 
   const ui = await $.ui.mount({ plugin: 'file-copy-macos', surface: 'desktop', ...BAND })
-  await ui.press({ key: 'save-chat' })
+  await ui.select({ key: 'tools', value: 'save-chat' })
   // No zone read here, so the name is in UTC.
   expect(writes.map(w => w.path)).toEqual(['/proj/2026-10-24_101530 - Session.md'])
   // Each tool call is one line; its output is left out.
@@ -852,7 +864,7 @@ test('💾 Chat saves the conversation as Markdown in the target, named like a s
   expect(toasts.at(-1)).toBe('Saved 2026-10-24_101530 - Session.md')
 
   // A second one in the same second gets " 2".
-  await ui.press({ key: 'save-chat' })
+  await ui.select({ key: 'tools', value: 'save-chat' })
   expect(writes.at(-1)?.path).toBe('/proj/2026-10-24_101530 - Session 2.md')
   await ui.unmount()
 })
@@ -1468,9 +1480,9 @@ test('the Finder row shows the clock and the version on both surfaces; a click c
     expect(parts).toEqual(surface === 'desktop' ? ['· '] : ['· v9.8.7'])
 
     // 📅 before it opens the Calendar app.
-    await ui.press({ key: 'calendar' })
+    await ui.select({ key: 'tools', value: 'calendar' })
     expect(runs.at(-1)).toEqual(['/usr/bin/open', '-a', 'Calendar'])
-    await ui.press({ key: 'calculator' })
+    await ui.select({ key: 'tools', value: 'calculator' })
     expect(runs.at(-1)).toEqual(['/usr/bin/open', '-a', 'Calculator'])
 
     await ui.press({ key: 'clock' })
@@ -1646,7 +1658,13 @@ test('Paste adds the files copied in Finder with Cmd+C, else saves a copied imag
     clipboard = '/Users/me/Desktop/My File.pdf\n/Users/me/Desktop/photos\n'
     const ui = await $.ui.mount({ plugin: 'file-copy-macos', surface, ...BAND })
     expect((await ui.find({ key: 'paste-files' }))?.props.label).toBe('📋 Paste')
-    expect((await ui.find({ key: 'source-0' }))?.props.submitLabel).toBe('🧲 Add')
+    // 🧲 Add: the field's own on the desktop, a button of its own in the
+    // terminal (there the field's label would wrap after a long path).
+    if (surface === 'desktop') {
+      expect((await ui.find({ key: 'source-0' }))?.props.submitLabel).toBe('🧲 Add')
+    } else {
+      expect((await ui.find({ key: 'add-source' }))?.props.label).toBe('🧲 Add')
+    }
 
     await ui.press({ key: 'paste-files' })
     expect(copies).toEqual([['/Users/me/Desktop/My File.pdf', '/Users/me/Desktop/photos']])
@@ -1960,9 +1978,9 @@ test('a long Target path is shortened: first the text above the project, then th
   // The desktop's padding per button counts too: here three folders still fit.
   expect(fitCrumbs(above, parts, 40, 2)).toEqual({ above: '…/', crumbs: [0, 'gap', 2, 3, 4] })
 
-  // In the band: a terminal of 70 columns, four folders deep, leaves 29 cells
-  // for the path (less the label icon and the three buttons): the project,
-  // "…", then q3 and reports.
+  // In the band: a terminal of 85 columns, four folders deep, leaves 29 cells
+  // for the path (less the label icon, the three buttons and 🧰 Tools): the
+  // project, "…", then q3 and reports.
   const tree: Record<string, string[]> = {
     '/Users/me/Documents/Claude/Code/my-project': ['docs/'],
     '/Users/me/Documents/Claude/Code/my-project/docs': ['2026/'],
@@ -1977,7 +1995,7 @@ test('a long Target path is shortened: first the text above the project, then th
     plugin: 'file-copy-macos',
     surface: 'terminal',
     ...BAND,
-    props: { ...BAND.props, bodyColumns: 70 },
+    props: { ...BAND.props, bodyColumns: 85 },
   })
   await ui.press({ key: 'list' })
 
@@ -2011,12 +2029,12 @@ test('a page shows as many items as the band has rows for: 2 to 10', async ($, o
   on('process.run', () => ({ value: ran('') }))
   fakeFs(on, dir => (dir === '/proj' ? names : undefined))
 
-  // In the terminal the list view itself takes 11 rows: Source, Target,
-  // Tools, Filter, the table's frame, header and header line, the selection
+  // In the terminal the list view itself takes 10 rows: Source, Target,
+  // Filter, the table's frame, header and header line, the selection
   // row and the Finder row with room to wrap.
   for (const [maxRows, perPage, pages] of [
     [40, 10, 3],
-    [18, 7, 4],
+    [17, 7, 4],
     [10, 2, 12],
   ] as const) {
     const ui = await $.ui.mount({
@@ -2163,7 +2181,8 @@ test('a standard 80×24 terminal gets short labels, so each row fits', async ($,
   expect(await labelOf(ui, 'paste-files')).toBe('📋')
   // The Target row's buttons that make something new.
   expect(await labelOf(ui, 'new-folder')).toBe('📁 New')
-  expect(await labelOf(ui, 'shot')).toBe('📸')
+  // The tools are one list: "🧰 Tools".
+  expect(await ui.find({ key: 'tools' })).toBeDefined()
   expect(await labelOf(ui, 'refresh')).toBe('♻️')
   expect(await labelOf(ui, 'list')).toBe('🫣')
   expect(await labelOf(ui, 'dotfiles')).toBe('👻 .files')
@@ -2172,7 +2191,7 @@ test('a standard 80×24 terminal gets short labels, so each row fits', async ($,
   expect(await ui.find({ type: 'Text', text: '🎯 Target:' })).toBeUndefined()
 
   // Source row: the icon label, then the field (at least 20 cells for
-  // "Paths ↵" and its Add), then the buttons in brackets.
+  // "Paths" and the Enter mark), then the buttons in brackets.
   const buttons = await Promise.all(source.map(async key => cells(await labelOf(ui, key)) + 4))
   const sourceRow = 2 + 1 + 20 + buttons.reduce((sum, w) => sum + w + 1, 0)
   expect(sourceRow).toBeLessThanOrEqual(75)
@@ -2289,33 +2308,35 @@ test('📸 Shot saves a screenshot straight into the target, named by the local 
   await $.session.start({ cwd: '/proj', surface: 'desktop', isInteractive: true })
 
   const ui = await $.ui.mount({ plugin: 'file-copy-macos', surface: 'desktop', ...BAND })
-  expect((await ui.find({ key: 'shot' }))?.props.label).toBe('📸 Shot')
+  const tools = (await ui.find({ key: 'tools' }))?.props as { value?: string; options?: { value: string; label?: string }[] }
+  expect(tools?.value).toBe('tools')
+  expect(tools?.options?.map(o => o.value)).toEqual(['tools', 'shot', 'save-chat', 'claude-target', 'calendar', 'calculator'])
 
   // A capture: macOS's own selection, no sound, straight into the target.
-  await ui.press({ key: 'shot' })
+  await ui.select({ key: 'tools', value: 'shot' })
   expect(captures[0]).toEqual(['/usr/sbin/screencapture', '-i', '-x', '/proj/2026-10-16_173756 - Screenshot.png'])
   expect(await ui.find({ key: 'file:2026-10-16_173756 - Screenshot.png' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '2026-10-16_173756 - Screenshot.png' })).toBeDefined()
 
   // A second shot in the same second gets " 2".
-  await ui.press({ key: 'shot' })
+  await ui.select({ key: 'tools', value: 'shot' })
   expect(captures[1]?.[3]).toBe('/proj/2026-10-16_173756 - Screenshot 2.png')
 
   // Esc: nothing saved, nothing told.
   isCancelled = true
-  await ui.press({ key: 'shot' })
+  await ui.select({ key: 'tools', value: 'shot' })
   expect(folder.length).toBe(2)
 
   // Refused by macOS (no Screen Recording permission): nothing saved; the
   // mod says why in a toast instead of staying silent.
   isRefused = true
-  await ui.press({ key: 'shot' })
+  await ui.select({ key: 'tools', value: 'shot' })
   expect(folder.length).toBe(2)
   expect(toasts.some(t => t.includes('Allow Screen Recording for Claude:'))).toBe(true)
 
   // In a terminal session the permission belongs to the terminal app.
   const term = await $.ui.mount({ plugin: 'file-copy-macos', surface: 'terminal', ...BAND })
-  await term.press({ key: 'shot' })
+  await term.select({ key: 'tools', value: 'shot' })
   expect(toasts.some(t => t.includes('Allow Screen Recording for your terminal app:'))).toBe(true)
   await term.unmount()
   await ui.unmount()

@@ -618,6 +618,32 @@ const renameFile = async ($: EngineInterface, entry: string, raw: string) => {
 
 // The table's actions, in their order: as on the Target row, Open first and
 // Locate last. [id, icon, word, tip with icons alone, tip in the header].
+// The 🧰 Tools list: its first entry is the list's own name, the rest make
+// something new with or for the target, or open another app. Short words: the
+// open list is as wide as its longest entry, and takes that from the path.
+const TOOLS = [
+  ['tools', '🧰', 'Tools'],
+  ['shot', '📸', 'Shot'],
+  ['save-chat', '💾', 'Chat'],
+  ['claude-target', '✴️', 'Claude'],
+  ['calendar', '📅', 'Calendar'],
+  ['calculator', '🧮', 'Calculator'],
+] as const
+
+const runTool = async ($: EngineInterface, id: string, isTerminal: boolean) => {
+  if (id === 'shot') {
+    await takeShot($, isTerminal)
+  } else if (id === 'save-chat') {
+    await saveSession($)
+  } else if (id === 'claude-target') {
+    await openClaude($)
+  } else if (id === 'calendar') {
+    await openApp($, 'Calendar')
+  } else if (id === 'calculator') {
+    await openApp($, 'Calculator')
+  }
+}
+
 const ACTIONS = [
   ['open', '↗️', 'Open', 'Open', 'Open the ticked items'],
   ['rename', '📝', 'Ren', 'Rename', 'Rename the ticked item'],
@@ -830,10 +856,20 @@ const toggleAll = async ($: EngineInterface, shown: readonly string[]) => {
 // quoted.
 const mention = async ($: EngineInterface, names: readonly string[]) => {
   const dir = await read($, subdir)
-  const text = names
-    .map(name => (dir === '' ? name : `${dir}/${name}`))
-    .map(path => (/\s/.test(path) ? `@"${path}"` : `@${path}`))
-    .join(' ')
+
+  await mentionPaths($, names.map(name => (dir === '' ? name : `${dir}/${name}`)))
+}
+
+// The copied items, after a copy: the folder they went to, from the project.
+const mentionCopied = async ($: EngineInterface, result: CopyResult) => {
+  const root = await $.session.root()
+  const dir = result.root === root ? '' : result.root.startsWith(`${root}/`) ? result.root.slice(root.length + 1) : result.root
+
+  await mentionPaths($, result.copied.map(name => (dir === '' ? name : `${dir}/${name}`)))
+}
+
+const mentionPaths = async ($: EngineInterface, paths: readonly string[]) => {
+  const text = paths.map(path => (/\s/.test(path) ? `@"${path}"` : `@${path}`)).join(' ')
   const filled = await $.prompt.fill({ text: `${text} `, mode: 'insert' })
 
   if (!filled.isFilled) {
@@ -1556,7 +1592,7 @@ export const register: Register = (on, options) => {
       return next(e)
     }
 
-    const { Box, Button, Input, Link, Text } = $.ui.resolve(e)
+    const { Box, Button, Input, Link, Select, Text } = $.ui.resolve(e)
 
     // Collapsed ([-] or ctrl+x ctrl+a): nothing of the bar is on screen, so
     // it reads no state and builds no rows until it is opened again.
@@ -1611,7 +1647,7 @@ export const register: Register = (on, options) => {
     )
     const arrow = (key: SortKey) => (by === key ? (desc ? ' ▼' : ' ▲') : '')
     // Items per page: what the band's rows leave after its other rows. They
-    // are Source with its hint and pasted list; Target; Tools; Content with the New
+    // are Source with its hint and pasted list; Target; Content with the New
     // folder field; the table's frame, header and header line
     // (terminal); a search's note and "Searching..."; the selection row (kept
     // free, so ticking does not change the page); the Finder row, which may
@@ -1622,7 +1658,6 @@ export const register: Register = (on, options) => {
       1 +
       ((await read($, hint)) !== null ? 1 : 0) +
       parsePaths(await read($, draft)).length +
-      1 +
       1 +
       1 +
       (naming ? 2 : 0) +
@@ -1701,9 +1736,9 @@ export const register: Register = (on, options) => {
       '…/',
       pathParts,
       // The buttons "[ ↗️ Open ]", "[ 📌 Locate ]" and "[ 📁 New folder ]" with
-      // their gaps in the terminal (narrow: "[ 📁 New ]"); about the same with
-      // the desktop's padding.
-      e.props.bodyColumns - labelWidth - 1 - 27 - (narrow ? 11 : 18),
+      // their gaps in the terminal (narrow: "[ 📁 New ]"), and the 🧰 Tools
+      // list (about 15); about the same with the desktop's padding.
+      e.props.bodyColumns - labelWidth - 1 - 27 - (narrow ? 11 : 18) - 15,
       lines ? 0 : 2,
     )
     // The desktop's buttons have a frame: buttons in rows one above the other
@@ -1736,10 +1771,10 @@ export const register: Register = (on, options) => {
     const showResult = result !== null && !hidden && !isBusy && ask === null
     const confirmingLast = await read($, isConfirmingLast)
     // The copy result's lists (Copied, Skipped, Failed) share what their
-    // labels and the buttons leave of the line (❌ Delete and 🫣 Hide, or
+    // labels and the buttons leave of the line (❌ Delete, 💬 Ask and 🫣 Hide, or
     // the delete question with its two buttons), each cut in the middle.
     const resultKinds = result === null ? 0 : [result.copied, result.skipped, result.failed].filter(l => l.length > 0).length
-    const resultButtons = result !== null && result.copied.length > 0 ? (confirmingLast ? 50 : 24) : 12
+    const resultButtons = result !== null && result.copied.length > 0 ? (confirmingLast ? 50 : 33) : 12
     const resultWidth = Math.max(
       12,
       Math.floor((e.props.bodyColumns - resultButtons - resultKinds * (labelWidth + 2)) / Math.max(1, resultKinds)),
@@ -1773,6 +1808,30 @@ export const register: Register = (on, options) => {
     const startText = await read($, seed)
     const count = paths.length
 
+    // Enter in the 📎 field, or 🧲 Add: copy the paths in it.
+    const submitSource = async (value: string) => {
+      const sources = parsePaths(value)
+
+      if (sources.length === 0) {
+        // An empty Enter while the picker is open, or just after it
+        // closed (its Open key), is not the person's Enter here.
+        const isFromPicker = isPicking || (await $.clock.now()) < pickEndedAt + 1000
+
+        if (!isFromPicker) {
+          await update($, hint, () => NO_PATH_HINT)
+        }
+
+        return
+      }
+
+      await update($, hint, () => null)
+      await update($, draft, () => '')
+      await update($, seed, () => '')
+      await update($, pastedDirs, () => [])
+      await update($, fieldId, id => id + 1)
+      await copyIntoProject($, sources)
+    }
+
     return (
       <Box flexDirection="column">
         <Box flexDirection="row" gap={1} alignItems="center">
@@ -1783,13 +1842,20 @@ export const register: Register = (on, options) => {
               starts under the first of them, not under the label. */}
           <Box flexDirection="row" gap={1} alignItems="center" flexGrow={1} flexShrink={1} flexWrap={lines ? undefined : 'wrap'} rowGap={rowSpace}>
             {/* The desktop draws the field at its own width: a growing box there
-                would leave a gap before the buttons. */}
-            <Box flexGrow={lines ? 1 : 0}>
+                would leave a gap before the buttons. In the terminal it takes
+                what the buttons leave (width 0, then grown), never the width of
+                a long pasted path, which would squeeze the buttons; at least 20
+                columns. */}
+            <Box flexGrow={lines ? 1 : 0} width={lines ? 0 : undefined} minWidth={lines ? 20 : undefined}>
               <Input
                 key={`source-${await read($, fieldId)}`}
                 value={startText === '' ? undefined : startText}
-                placeholder={isBusy ? 'Copying...' : 'Paths ↵'}
-                submitLabel="🧲 Add"
+                // The terminal draws its own "↩" after the field.
+                placeholder={isBusy ? 'Copying...' : lines ? 'Paths' : 'Paths ↵'}
+                // While focused the terminal draws "↩" and this label after a
+                // cut path, and the label wraps: none there, the 🧲 Add button
+                // after the field says it.
+                submitLabel={lines ? '' : '🧲 Add'}
                 onInput={async (value: string) => {
                   await update($, draft, () => value)
                   await checkPastedDirs($, value)
@@ -1802,35 +1868,12 @@ export const register: Register = (on, options) => {
                     await update($, isHidden, () => true)
                   }
                 }}
-                onSubmit={async (value: string) => {
-                  const sources = parsePaths(value)
-
-                  if (sources.length === 0) {
-                    // An empty Enter while the picker is open, or just after it
-                    // closed (its Open key), is not the person's Enter here.
-                    const isFromPicker = isPicking || (await $.clock.now()) < pickEndedAt + 1000
-
-                    if (!isFromPicker) {
-                      await update($, hint, () => NO_PATH_HINT)
-                    }
-
-                    return
-                  }
-
-                  await update($, hint, () => null)
-                  await update($, draft, () => '')
-                  await update($, seed, () => '')
-                  await update($, pastedDirs, () => [])
-                  await update($, fieldId, id => id + 1)
-                  await copyIntoProject($, sources)
-                }}
+                onSubmit={submitSource}
               />
             </Box>
-            {count > 0 && (
-              <Text dimColor>
-                {count === 1 ? '1 item' : `${count} items`}
-              </Text>
-            )}
+            {/* The terminal's Input cuts a long path without room for its own
+                Add label, which then wraps; there Add is a button of its own. */}
+            {lines && <Button key="add-source" label="🧲 Add" onPress={() => submitSource(text)} />}
             {withTip(
               'pick',
               narrow ? 'Pick files to copy into the target' : null,
@@ -1898,12 +1941,16 @@ export const register: Register = (on, options) => {
           </Box>
           {/* The row's buttons: on the desktop they wrap to a next line, which
               starts under the first of them, not under the label. */}
-          <Box flexDirection="row" gap={1} alignItems="center" flexGrow={1} flexShrink={1} flexWrap={lines ? undefined : 'wrap'} rowGap={rowSpace}>
+          {/* In the terminal the open Tools list makes the row taller: the
+              path and the buttons stay on its first line. */}
+          <Box flexDirection="row" gap={1} alignItems={lines ? 'flex-start' : 'center'} flexGrow={1} flexShrink={1} flexWrap={lines ? undefined : 'wrap'} rowGap={rowSpace}>
             {/* The path: the part above the project as text, then one button per
                 folder from the project down; a click makes it the target. */}
             {/* The path from the project down, shortened to fit the row (see
                 fitCrumbs); a keyed Box, so pointing at it shows the full path. */}
-            <Box key="target-path" flexDirection="row" flexShrink={1}>
+            {/* Never squeezed: fitCrumbs already made it fit, and squeezed it
+                would wrap, for example while the Tools list is open. */}
+            <Box key="target-path" flexDirection="row" flexShrink={0}>
               <Box position="absolute" top={-1} left={0} display="none" hover={{ display: 'flex' }}>
                 <Text inverse={lines}>{` ${shortPath(target)} `}</Text>
               </Box>
@@ -1936,40 +1983,14 @@ export const register: Register = (on, options) => {
                 onPress={() => update($, isNamingFolder, () => true)}
               />
             )}
-          </Box>
-        </Box>
-        {/* The tools: what makes something new with or for the target, or opens
-            another app. */}
-        <Box flexDirection="row" alignItems="flex-start" gap={1} marginTop={rowSpace}>
-          <Box width={labelWidth} flexShrink={0}>
-            <Text>{label('🧰', 'Tools')}</Text>
-          </Box>
-          <Box flexDirection="row" gap={1} alignItems="center" flexGrow={1} flexShrink={1} flexWrap={lines ? undefined : 'wrap'} rowGap={rowSpace}>
-            {withTip(
-              'shot',
-              narrow ? 'Take a screenshot into the target' : null,
-              <Button key="shot" label={narrow ? '📸' : '📸 Shot'} onPress={() => takeShot($, lines)} />,
-            )}
-            {withTip(
-              'save-chat',
-              narrow ? 'Save this chat as Markdown' : null,
-              <Button key="save-chat" label={narrow ? '💾' : '💾 Chat'} onPress={() => saveSession($)} />,
-            )}
-            {withTip(
-              'claude-target',
-              narrow ? 'Open Claude Code in Terminal here' : null,
-              <Button key="claude-target" label={narrow ? '✴️' : '✴️ Claude'} onPress={() => openClaude($)} />,
-            )}
-            {withTip(
-              'calendar',
-              narrow ? 'Open Calendar' : null,
-              <Button key="calendar" label={narrow ? '📅' : '📅 Calendar'} onPress={() => openApp($, 'Calendar')} />,
-            )}
-            {withTip(
-              'calculator',
-              narrow ? 'Open Calculator' : null,
-              <Button key="calculator" label={narrow ? '🧮' : '🧮 Calculator'} onPress={() => openApp($, 'Calculator')} />,
-            )}
+            {/* The tools, used less often than the buttons: one list. It always
+                shows "🧰 Tools"; a pick runs the tool. */}
+            <Select
+              key="tools"
+              options={TOOLS.map(([value, icon, word]) => ({ value, label: `${icon} ${word}` }))}
+              value="tools"
+              onSelect={(value: string) => runTool($, value, lines)}
+            />
           </Box>
         </Box>
         {/* The target's content, filtered: the row's label is the filter's. */}
@@ -2426,6 +2447,12 @@ export const register: Register = (on, options) => {
               resultPart('skipped', <Text dimColor>{label('⏭️', 'Skipped')}</Text>, result.skipped, true)}
             {result.failed.length > 0 &&
               resultPart('failed', <Text color="yellow">{label('⚠', 'Failed')}</Text>, result.failed, false)}
+            {/* Ask Claude about what was just copied, as 💬 Ask in the table. */}
+            {result.copied.length > 0 && !confirmingLast && (
+              <Box flexShrink={0}>
+                <Button key="ask-copied" label="💬 Ask" onPress={() => mentionCopied($, result)} />
+              </Box>
+            )}
             {!confirmingLast && (
               <Box flexShrink={0}>
                 <Button key="hide" label="🫣 Hide" onPress={() => update($, isHidden, () => true)} />

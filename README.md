@@ -89,7 +89,7 @@ Listing folders, file sizes, name checks, 🧲 Desktop, 🧲 Downloads, 💾 Cha
 
 ## What it does
 
-The rows of the bar are 📎 Source, 🎯 Target, 🧰 Tools, 🏷️ Filter (the target's content) and 💡 Finder. In a terminal narrower than 100 columns (the standard size is 80×24), the rows and most buttons show only their icons, to leave room for the fields: 📄 File, 🗂️ Folder, 📋 Paste, ✴️ Claude, 📸 Shot, 💾 Chat, 📅 Calendar, 🧮 Calculator, 🧲🖥️ Desktop, 🧲⬇️ Downloads, ♻️ Refresh, 🫣 Hide, 📁 New folder, 👻 .files. The 💡 tip then reads `Drag/⌥⌘C ⌘V 📎 > 🧲 · ⌘C > 📋`.
+The rows of the bar are 📎 Source, 🎯 Target, 🏷️ Filter (the target's content) and 💡 Finder. In a terminal narrower than 100 columns (the standard size is 80×24), the rows and most buttons show only their icons, to leave room for the fields: 📄 File, 🗂️ Folder, 📋 Paste, 🧲🖥️ Desktop, 🧲⬇️ Downloads, ♻️ Refresh, 🫣 Hide, 📁 New folder, 👻 .files. The 💡 tip then reads `Drag/⌥⌘C ⌘V 📎 > 🧲 · ⌘C > 📋`.
 
 Desktop app: for more room, set **Settings > Appearance > Transcript text size** to **Small**. The bar then gets more columns: fewer button rows wrap, the Name column is wider and a page shows more items.
 
@@ -104,7 +104,7 @@ Desktop app: for more room, set **Settings > Appearance > Transcript text size**
 - **🧲 Downloads** copies the newest file or folder in `~/Downloads`. Downloads still in progress are skipped.
 - Before you press Enter, the list under the field shows each pasted item. Click an item to remove it. Its path is also removed from the field.
 - Folders are copied with all their contents.
-- After a copy, one line above the 💡 Finder row shows the result: **✅ Copied:** the new names, with **❌ Delete** (moves them to the Trash, after a question) and **🫣 Hide**. Skipped and failed items show on the same line.
+- After a copy, one line above the 💡 Finder row shows the result: **✅ Copied:** the new names, with **❌ Delete** (moves them to the Trash, after a question), **💬 Ask** (puts them into the prompt as @paths, to ask Claude about them) and **🫣 Hide**. Skipped and failed items show on the same line.
 
 ### Name conflicts
 
@@ -122,7 +122,10 @@ If a name already exists in the target, the mod asks first:
 - **🎯 Target** is the project root at the start. Each folder of its path is a button: a click makes that folder the target. The path starts at the project folder (`…/my-project/docs`); point at it to see the full path. If it is still too long, the folders in the middle become "…". **↗️ Open** opens the target folder in Finder.
 - **📌 Locate** shows the target folder in its parent folder, selected.
 - **📁 New folder** creates a folder in the target and opens it.
-- **🧰 Tools** holds 📸 Shot, 💾 Chat, ✴️ Claude, 📅 Calendar and 🧮 Calculator (the last two open the macOS app).
+- **🧰 Tools**, a list at the end of the 🎯 Target row, holds 📸 Shot, 💾 Chat, ✴️ Claude, 📅 Calendar and 🧮 Calculator (the last two open the macOS app). Pick one to run it. On the desktop, click the list. In the terminal, use the keyboard (a click there only selects text): press **Ctrl+X**, then **Tab**, to focus the bar; move to 🧰 Tools with **Tab** or the arrow keys; press **Enter** to open the list, choose with the arrow keys, and press **Enter** to run it. **Esc** returns to the prompt.
+
+  ![The open 🧰 Tools list in the desktop app](docs/images/desktop-tools.png)
+
 - **📸 Shot** takes a screenshot straight into the target: drag an area, or press Space and click a window; Esc cancels. The image is named by the local time, for example `2026-10-16_173756 - Screenshot.png`. It needs the macOS **Screen Recording** permission (System Settings > Privacy & Security > Screen & System Audio Recording) for the app that runs Claude Code: for the desktop app the entry **Claude** ("Claude Desktop" alone may not be enough), for a terminal session your terminal app. Quit and reopen the app after turning it on. Without it, a toast says the screenshot could not be taken.
 - **💾 Chat** saves the conversation so far as a Markdown file in the target, named like a screenshot: `2026-10-24_101530 - Session.md`. Each message is under "👤 You" or "🤖 Claude", and each tool Claude used is one short line (the tool and what it was for), without its output. Images are not saved. It holds at most the newest 4096 messages, and after `/compact` the earlier part is only a summary.
 - **✴️ Claude** opens a new Terminal window of 110 columns and 35 rows (so the bar has room) in the target and starts Claude Code there (it looks for the `claude` program in the usual install folders; if there is none, a toast says so). It always uses the Terminal app, also from the desktop app. The first time, macOS asks whether Claude (or your terminal app) may control Terminal: allow it. To change it later: System Settings > Privacy & Security > Automation.
