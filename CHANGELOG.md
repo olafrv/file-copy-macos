@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.29.0
+
+- 🧰 Tools is now a list at the end of the 🎯 Target row (📸 Shot, 💾 Chat, ✴️ Claude, 📅 Calendar, 🧮 Calculator) instead of a row of its own. The bar has one row less, so a page shows more items. In the terminal, open it with the keyboard: Ctrl+X, then Tab, then Enter (see the README).
+- After a copy, the result line has **💬 Ask** before 🫣 Hide: it puts the copied items into the prompt as @paths.
+- Terminal: long pasted paths no longer squeeze the 📎 Source row. The field takes the room the buttons leave, `[ 🧲 Add ]` is a button of its own, and the field shows one "↩" only. The "N items" count is gone; the pasted list below shows each item.
+- Terminal: while the Tools list is open, the 🎯 Target path and buttons stay on the first line.
+- README: new screenshots, and one of the open Tools list.
+
 ## 1.28.0
 
 - While the bar is collapsed (`[-]` or Ctrl+X Ctrl+A in the terminal), the mod does no work: it reads no state and builds no rows until the bar is opened again.
