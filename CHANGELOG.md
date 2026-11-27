@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.31.0
+
+- Update notice: when GitHub has a newer version, the end of the 💡 Finder row shows `v1.30.0 → 🆕 v1.31.0`. The mod checks at the start of each session and then every 24 hours. It reads `plugin.json` on the `main` branch and sends no data about you. On the desktop, 🆕 is a link to the CHANGELOG. Pointing at it shows how to update. Without a network, nothing shows.
+
 ## 1.30.0
 
 - ↙️ at the right end of the 💡 Finder row folds the bar to one line, on the desktop and in the terminal. The folded line shows the target folder and **File copy ↗️** in the same place, so a click opens the bar again without moving the mouse.
