@@ -105,6 +105,9 @@ const tipsAtom = atom({ plugin: 'file-copy-macos', key: 'tipsOn' } as const, fal
 // Folded with the bar's own ↙️ button: one line with ↗️ to open it again. It
 // works on every surface; the desktop has no [-] of its own.
 const isFolded = atom({ plugin: 'file-copy-macos', key: 'isFolded' } as const, false)
+// The look the look button set (see LOOKS); App after a reload, as the engine
+// removes a mod's theme when the mod unloads.
+const lookAtom = atom({ plugin: 'file-copy-macos', key: 'look' } as const, 'app' as Look)
 const TIPS_KEY = 'tipsOn'
 
 const toggleTips = async ($: EngineInterface) => {
@@ -488,8 +491,8 @@ const trashNames = async ($: EngineInterface, root: string, names: string[]) => 
     await update($, searchHits, hits => (hits === null ? null : hits.filter(h => !removed.includes(h))))
 
     if (removed.length > 0) {
+      // No toast: the items leave the table.
       await tellClaude($, root, removed, true)
-      $.ui.toast(`Moved ${countItems(removed)} to the Trash`)
     }
 
     if (kept.length > 0) {
@@ -615,8 +618,8 @@ const renameFile = async ($: EngineInterface, entry: string, raw: string) => {
 
   await startRename($, null)
   await followRename($, dir, entry, toPath)
+  // No toast: the table shows the new name.
   await loadEntries($)
-  $.ui.toast(`Renamed ${oldName} to ${to}`)
 }
 
 // The table's actions, in their order: as on the Target row, Open first and
@@ -632,6 +635,38 @@ const TOOLS = [
   ['calendar', '📅', 'Calendar'],
   ['calculator', '🧮', 'Calculator'],
 ] as const
+
+// The look button beside 🧰 Tools: its label is the current look, a click
+// moves to the next one: 🌗 App > ☀️ Light > 🌙 Dark > 🌗 App. Light and Dark
+// hold for this session only (for example, so text copied from the desktop
+// pastes in black). The session has one theme: a set replaces another
+// plugin's, and App clears it, back to the app's own setting. A failed change
+// keeps the state.
+const LOOKS = {
+  app: { icon: '🌗', word: 'App', next: 'light' },
+  light: { icon: '☀️', word: 'Light', next: 'dark' },
+  dark: { icon: '🌙', word: 'Dark', next: 'app' },
+} as const
+type Look = keyof typeof LOOKS
+
+const nextLook = async ($: EngineInterface) => {
+  const next = LOOKS[await read($, lookAtom)].next
+
+  if (next === 'app') {
+    await $.theme.clear()
+    await update($, lookAtom, () => next)
+    return
+  }
+
+  const result = await $.theme.set({ overrideColorScheme: next })
+
+  // No toast on success: the look and the button's label show it.
+  if (result.isDrawn) {
+    await update($, lookAtom, () => next)
+  } else {
+    $.ui.toast(`Could not change the look: ${result.reason}`)
+  }
+}
 
 const runTool = async ($: EngineInterface, id: string, isTerminal: boolean) => {
   if (id === 'shot') {
@@ -652,7 +687,7 @@ const ACTIONS = [
   ['rename', '📝', 'Ren', 'Rename', 'Rename the ticked item'],
   ['date', '📅', 'Date', 'Add the date to the name', 'Add the date to the ticked items'],
   ['mention', '💬', 'Ask', 'Ask Claude about it', 'Ask Claude about the ticked items'],
-  ['copy', '📋', 'Copy', 'Copy to the clipboard', 'Copy the ticked items to the clipboard'],
+  ['copy', '📋', 'Copy', 'Copy to the clipboard, then Cmd+V in Finder', 'Copy the ticked items to the clipboard, then Cmd+V in Finder'],
   ['show', '📌', 'Locate', 'Show in Finder', 'Show the ticked item in Finder'],
 ] as const
 type ActionId = (typeof ACTIONS)[number][0]
@@ -764,19 +799,19 @@ const addDate = async ($: EngineInterface, list: readonly string[]) => {
   await loadEntries($)
 
   const one = (list: readonly string[]) => `"${entryName(list[0] ?? '').replace(/\/$/, '')}"`
+  // Only what the table does not show: names that had a date, and failures.
   const notes = [
-    renamed.length === 1
-      ? `Renamed to ${one(renamed)}`
-      : renamed.length > 1
-        ? `Added the date to ${countItems(renamed)}`
-        : null,
     dated.length > 0 ? `${dated.length === 1 ? `${one(dated)} has` : `${countItems(dated)} have`} a date already` : null,
     failed.length > 0
       ? `Could not add the date to ${failed.length === 1 ? one(failed) : countItems(failed)}`
       : null,
   ]
 
-  $.ui.toast(notes.filter(note => note !== null).join('. '))
+  const shown = notes.filter(note => note !== null)
+
+  if (shown.length > 0) {
+    $.ui.toast(shown.join('. '))
+  }
 }
 
 const createFolder = async ($: EngineInterface, raw: string) => {
@@ -970,11 +1005,10 @@ const copyToClipboard = async ($: EngineInterface, names: readonly string[]) => 
     ...paths,
   ])
 
-  $.ui.toast(
-    Number(stdout.trim()) === paths.length
-      ? `Copied ${countItems(names)} to the clipboard. Paste with Cmd+V in Finder.`
-      : 'Could not copy to the clipboard',
-  )
+  // A toast only if it failed: the 📋 Copy tip says to paste with Cmd+V.
+  if (Number(stdout.trim()) !== paths.length) {
+    $.ui.toast('Could not copy to the clipboard')
+  }
 }
 
 // Opens Finder at the item's folder with the item selected, as "Show in
@@ -1003,7 +1037,10 @@ const copyClock = async ($: EngineInterface, surface: RenderSurface) => {
   const text = namePrefix(await $.clock.now(), await read($, zoneOffset))
   const { isCopied } = await $.ui.copy({ text, surface })
 
-  $.ui.toast(isCopied ? `Copied "${text}"` : 'Could not copy to the clipboard')
+  // A tip on the clock says what a click copies; a toast only if it failed.
+  if (!isCopied) {
+    $.ui.toast('Could not copy to the clipboard')
+  }
 }
 
 // A new Terminal window in the target, running Claude Code. The folder and the
@@ -1299,13 +1336,10 @@ const copyWith = async ($: EngineInterface, sources: string[], mode: Mode) => {
       await loadEntries($)
     }
 
+    // No toast: the copy result line under the table shows what was copied
+    // and what failed, and a toast would cover its buttons.
     if (result.copied.length > 0) {
       await tellClaude($, root, notes)
-      $.ui.toast(`Copied ${result.copied.length} file(s) to ${shortPath(root)}`)
-    }
-
-    if (result.failed.length > 0) {
-      $.ui.toast(`Not copied: ${result.failed.join(', ')}`)
     }
   } finally {
     await update($, busy, () => false)
@@ -1474,7 +1508,6 @@ const showSaved = async ($: EngineInterface, dir: string, name: string) => {
   }
 
   await tellClaude($, dir, [name])
-  $.ui.toast(`Saved ${name}`)
 }
 
 // Downloads still in progress, and Finder's own files: never the newest item.
@@ -1656,6 +1689,7 @@ export const register: Register = (on, options) => {
     // The search already matched the names; the live filter is for the target alone.
     const showDots = await read($, dotsAtom)
     const tipsOn = await read($, tipsAtom)
+    const look = await read($, lookAtom)
     const view = viewEntries(
       showDots ? names : names.filter(name => !isHiddenEntry(name)),
       sizeOf,
@@ -1755,8 +1789,9 @@ export const register: Register = (on, options) => {
       pathParts,
       // The buttons "[ ↗️ Open ]", "[ 📌 Locate ]" and "[ 📁 New folder ]" with
       // their gaps in the terminal (narrow: "[ 📁 New ]"), and the 🧰 Tools
-      // list (about 15); about the same with the desktop's padding.
-      e.props.bodyColumns - labelWidth - 1 - 27 - (narrow ? 11 : 18) - 15,
+      // list (about 15); about the same with the desktop's padding. On the
+      // desktop also the look button ("☀️ Light" with its padding).
+      e.props.bodyColumns - labelWidth - 1 - 27 - (narrow ? 11 : 18) - 15 - (lines ? 0 : 13),
       lines ? 0 : 2,
     )
     // The desktop's buttons have a frame: buttons in rows one above the other
@@ -2009,6 +2044,17 @@ export const register: Register = (on, options) => {
               value="tools"
               onSelect={(value: string) => runTool($, value, lines)}
             />
+            {/* Desktop only: the terminal draws in its own colors, and a look
+                there only shows a message. */}
+            {!lines && withTip(
+              'look',
+              'Look of this session: App, Light or Dark. Click for the next',
+              <Button
+                key="look"
+                label={`${LOOKS[look].icon} ${LOOKS[look].word}`}
+                onPress={() => nextLook($)}
+              />,
+            )}
           </Box>
         </Box>
         {/* The target's content, filtered: the row's label is the filter's. */}
@@ -2560,13 +2606,20 @@ export const register: Register = (on, options) => {
               {/* A click on the clock puts the date and time on the clipboard
                   as the start of a file name. */}
               {clock !== null && (
-                <Button
-                  key="clock"
-                  label={clock}
-                  plain
-                  dimColor
-                  onPress={press => copyClock($, press.surface)}
-                />
+                <Box key="tip:clock">
+                  <Button
+                    key="clock"
+                    label={clock}
+                    plain
+                    dimColor
+                    onPress={press => copyClock($, press.surface)}
+                  />
+                  {tipsOn && (
+                    <Box position="absolute" top={-1} right={0} display="none" hover={{ display: 'flex' }}>
+                      <Text inverse={lines}>{` Click to copy the date and time as the start of a file name, for example "2026-11-27_143215 - " `}</Text>
+                    </Box>
+                  )}
+                </Box>
               )}
               {/* The desktop links the version to the README, after the clock
                   button's padding and "· "; the terminal shows it as plain text

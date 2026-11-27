@@ -33,6 +33,7 @@ declare module 'claude-code' {
       showDotfiles: boolean
       tipsOn: boolean
       isFolded: boolean
+      look: 'app' | 'light' | 'dark'
       isListOpen: boolean
       entries: string[]
       sizes: { [name: string]: number }

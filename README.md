@@ -126,6 +126,23 @@ If a name already exists in the target, the mod asks first:
 
   ![The open 🧰 Tools list in the desktop app](docs/images/desktop-tools.png)
 
+- **🌗 Look**, the button after 🧰 Tools (desktop app only), changes the look of this session: light or dark. Use it, for example, so that text you copy from the desktop app pastes in black in Confluence. The label shows the current look, and each click moves to the next:
+
+  ```
+           click                click                click
+  🌗 App ───────▶ ☀️ Light ───────▶ 🌙 Dark ───────▶ 🌗 App
+  (app's own       (light for        (dark for        (back to the
+   setting)         this session)     this session)    app's setting)
+  ```
+
+  | State | Button label | Click does | Next state |
+  |---|---|---|---|
+  | App (start) | 🌗 App | set light | Light |
+  | Light | ☀️ Light | set dark | Dark |
+  | Dark | 🌙 Dark | clear the session look | App |
+
+  After `/reload-plugins` or in a new session, the state is App again: Claude Code removes the mod's look when the mod unloads. If a change fails, the state stays the same, and a short message says why. The session has one look for all mods, so Light and Dark replace a look that another mod set, and App removes it.
+
 - **📸 Shot** takes a screenshot straight into the target: drag an area, or press Space and click a window; Esc cancels. The image is named by the local time, for example `2026-10-16_173756 - Screenshot.png`. It needs the macOS **Screen Recording** permission (System Settings > Privacy & Security > Screen & System Audio Recording) for the app that runs Claude Code: for the desktop app the entry **Claude** ("Claude Desktop" alone may not be enough), for a terminal session your terminal app. Quit and reopen the app after turning it on. Without it, a toast says the screenshot could not be taken.
 - **💾 Chat** saves the conversation so far as a Markdown file in the target, named like a screenshot: `2026-10-24_101530 - Session.md`. Each message is under "👤 You" or "🤖 Claude", and each tool Claude used is one short line (the tool and what it was for), without its output. Images are not saved. It holds at most the newest 4096 messages, and after `/compact` the earlier part is only a summary.
 - **✴️ Claude** opens a new Terminal window of 110 columns and 35 rows (so the bar has room) in the target and starts Claude Code there (it looks for the `claude` program in the usual install folders; if there is none, a toast says so). It always uses the Terminal app, also from the desktop app. The first time, macOS asks whether Claude (or your terminal app) may control Terminal: allow it. To change it later: System Settings > Privacy & Security > Automation.

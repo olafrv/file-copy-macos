@@ -546,7 +546,8 @@ test('📅 Date fills the rename field with the click time; ticked items are ask
     await ui.press({ key: 'date-selected' })
     await ui.press({ key: 'confirm-date' })
     expect(moves.at(-1)).toEqual(['/bin/mv', '-n', '/proj/docs', '/proj/2026-10-13_123215 - docs'])
-    expect(toasts.at(-1)).toBe('Renamed to "2026-10-13_123215 - docs". "2026-01-02_030405 - old.txt" has a date already')
+    // Only what the table does not show: the name that had a date.
+    expect(toasts.at(-1)).toBe('"2026-01-02_030405 - old.txt" has a date already')
     expect(await ui.find({ key: 'dir:2026-10-13_123215 - docs/' })).toBeDefined()
     await ui.press({ key: 'list' })
     await ui.unmount()
@@ -871,7 +872,8 @@ test('💾 Chat saves the conversation as Markdown in the target, named like a s
       '## 🤖 Claude\n\nDone.\n\n> 🔧 Bash: List files\n> 🔧 Read: /proj/a.md\n> 🔧 Grep: x(\n> 🔧 Glob: *.md',
     ].join('\n\n') + '\n',
   )
-  expect(toasts.at(-1)).toBe('Saved 2026-10-24_101530 - Session.md')
+  // No toast: the copy result line shows the new file.
+  expect(toasts.some(text => text.startsWith('Saved'))).toBe(false)
 
   // A second one in the same second gets " 2".
   await ui.select({ key: 'tools', value: 'save-chat' })
@@ -1473,6 +1475,15 @@ test('the Finder row shows the clock and the version on both surfaces; a click c
     return { value: ran(e.argv[0] === '/bin/date' ? '+0200 CEST\n' : '') }
   })
   on('fs.read', () => ({ value: JSON.stringify({ name: 'file-copy-macos', version: '9.8.7' }) }))
+  const looks: unknown[] = []
+  on('theme.set', ($, e) => {
+    looks.push(e.overrideColorScheme)
+    return { value: { isDrawn: true, requestId: 'r1' } }
+  })
+  on('theme.clear', () => {
+    looks.push('cleared')
+    return { value: { isDrawn: false, reason: 'cleared' } }
+  })
 
   on('session.start', () => ({ cwd: '/proj' }))
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
@@ -1494,11 +1505,27 @@ test('the Finder row shows the clock and the version on both surfaces; a click c
     expect(runs.at(-1)).toEqual(['/usr/bin/open', '-a', 'Calendar'])
     await ui.select({ key: 'tools', value: 'calculator' })
     expect(runs.at(-1)).toEqual(['/usr/bin/open', '-a', 'Calculator'])
+    // The look button beside 🧰 Tools (desktop only): 🌗 App > ☀️ Light >
+    // 🌙 Dark > 🌗 App, its label the current look.
+    looks.length = 0
+    if (surface === 'terminal') {
+      expect(await ui.find({ key: 'look' })).toBeUndefined()
+    } else {
+    expect((await ui.find({ key: 'look' }))?.props.label).toBe('🌗 App')
+    await ui.press({ key: 'look' })
+    expect((await ui.find({ key: 'look' }))?.props.label).toBe('☀️ Light')
+    await ui.press({ key: 'look' })
+    expect((await ui.find({ key: 'look' }))?.props.label).toBe('🌙 Dark')
+    await ui.press({ key: 'look' })
+    expect((await ui.find({ key: 'look' }))?.props.label).toBe('🌗 App')
+    expect(looks).toEqual(['light', 'dark', 'cleared'])
+    }
 
     await ui.press({ key: 'clock' })
     // Copied as the start of a file name: year first, so it sorts.
     expect(copies.at(-1)).toEqual({ text: '2026-10-13_143215 - ', surface })
-    expect(toasts.at(-1)).toBe('Copied "2026-10-13_143215 - "')
+    // No toast: the clock's tip says what a click copies.
+    expect(toasts.some(text => text.startsWith('Copied'))).toBe(false)
     await ui.unmount()
   }
 
@@ -1693,7 +1720,8 @@ test('Paste adds the files copied in Finder with Cmd+C, else saves a copied imag
     await ui.press({ key: 'paste-files' })
     await ui.press({ key: 'paste-files' })
     expect(saved).toEqual(['2026-10-21_194512 - Pasted.png', '2026-10-21_194512 - Pasted 2.png'])
-    expect(toasts.at(-1)).toBe('Saved 2026-10-21_194512 - Pasted 2.png')
+    // No toast: the copy result line shows the new file.
+    expect(toasts.some(text => text.startsWith('Saved'))).toBe(false)
     hasImage = false
     await ui.unmount()
   }
