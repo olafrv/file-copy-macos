@@ -102,6 +102,9 @@ const DOTS_KEY = 'showDotfiles'
 // tip); saved in the store. Off by default: the app shows a tip at once, with
 // no delay, so they are for learning, not for every day.
 const tipsAtom = atom({ plugin: 'file-copy-macos', key: 'tipsOn' } as const, false)
+// Folded with the bar's own ↙️ button: one line with ↗️ to open it again. It
+// works on every surface; the desktop has no [-] of its own.
+const isFolded = atom({ plugin: 'file-copy-macos', key: 'isFolded' } as const, false)
 const TIPS_KEY = 'tipsOn'
 
 const toggleTips = async ($: EngineInterface) => {
@@ -1602,6 +1605,21 @@ export const register: Register = (on, options) => {
 
     const root = await $.session.root()
     const dir = await read($, subdir)
+
+    // Folded with ↙️: one line, the target folder and, at the right end where
+    // ↙️ was (the bar's last row sits on the prompt), the ↗️ button.
+    if (await read($, isFolded)) {
+      const folded = shortPath(dir === '' ? root : `${root}/${dir}`)
+      return (
+        <Box flexDirection="row" gap={1} alignItems="center">
+          <Text dimColor>{`📁 ${fitName(folded, Math.max(12, e.props.bodyColumns - 20))}`}</Text>
+          <Box flexGrow={1} />
+          <Box flexShrink={0}>
+            <Button key="unfold" label="File copy ↗️" plain onPress={() => update($, isFolded, () => false)} />
+          </Box>
+        </Box>
+      )
+    }
     const modVersion = await read($, version)
     const shownMinute = await read($, clockNow)
     const offset = await read($, zoneOffset)
@@ -2563,6 +2581,15 @@ export const register: Register = (on, options) => {
               )}
             </Box>
           )}
+          {/* Folds the bar to one line (see isFolded), at the bar's end. */}
+          <Box key="tip:fold" flexShrink={0}>
+            <Button key="fold" label="↙️" plain onPress={() => update($, isFolded, () => true)} />
+            {tipsOn && (
+              <Box position="absolute" top={-1} right={0} display="none" hover={{ display: 'flex' }}>
+                <Text inverse={lines}>{` Fold the bar to one line `}</Text>
+              </Box>
+            )}
+          </Box>
         </Box>
         {/* On the desktop a space line above it, as between the rows above. */}
         {ask !== null && (

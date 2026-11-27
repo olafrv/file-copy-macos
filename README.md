@@ -164,6 +164,10 @@ If a name already exists in the target, the mod asks first:
 
 The Finder row shows the local date, time and time zone, for example `13.10.2026 14:32 CEST`; in a terminal narrower than 100 columns only the time, `14:32`. It changes on each full minute. Click the clock to copy the date and time as the start of a file name, `2026-10-13_143215 - `, so you can paste it and type the name after it. The mod reads the time zone from macOS and checks it again each hour, so the change to and from summer time is shown. The version of the mod follows the clock after a middle dot. On the desktop it is a link to this README.
 
+### Fold the bar
+
+**↙️** at the right end of the 💡 Finder row folds the bar to one line: the target folder and **File copy ↗️**. Click **↗️** to open the bar again. It is in the same place as ↙️, so you do not need to move the mouse. This works on the desktop and in the terminal. The bar stays folded until you open it. In the terminal, Claude Code's own `[-]` (or Ctrl+X Ctrl+A) also hides the bar.
+
 ### What Claude is told
 
 After each copy, delete, rename or new folder, the mod adds a short note to the conversation, for example:

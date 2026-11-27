@@ -800,6 +800,16 @@ test('the bar shows only in the terminal and the desktop app, not in VS Code or 
   expect(await collapsed.find({ type: 'Box' })).toBeDefined()
   await collapsed.unmount()
 
+  // Folded with ↙️ (both surfaces): one line with ↗️, then open again.
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ plugin: 'file-copy-macos', surface, ...BAND })
+    await ui.press({ key: 'fold' })
+    expect(await ui.find({ key: 'pick' })).toBeUndefined()
+    await ui.press({ key: 'unfold' })
+    expect(await ui.find({ key: 'pick' })).toBeDefined()
+    await ui.unmount()
+  }
+
   // Elsewhere the mod passes the render on and draws nothing.
   for (const surface of ['vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ plugin: 'file-copy-macos', surface, ...BAND })
@@ -2213,7 +2223,7 @@ test('a standard 80×24 terminal gets short labels, so each row fits', async ($,
   expect(await ui.find({ type: 'Text', text: tip })).toBeDefined()
   // The clock shows the time alone there.
   const finderRow =
-    2 + 1 + cells(tip) + 1 + cells('· 💤') + 1 + cells('1/4 (7) ▶ ·') + 1 + cells('01:18 · v1.19.1')
+    2 + 1 + cells(tip) + 1 + cells('· 💤') + 1 + cells('1/4 (7) ▶ ·') + 1 + cells('01:18 · v1.19.1') + 1 + cells('↙️')
   expect(finderRow).toBeLessThanOrEqual(75)
   await ui.unmount()
 
