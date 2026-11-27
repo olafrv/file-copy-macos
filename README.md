@@ -181,6 +181,8 @@ If a name already exists in the target, the mod asks first:
 
 The Finder row shows the local date, time and time zone, for example `13.10.2026 14:32 CEST`; in a terminal narrower than 100 columns only the time, `14:32`. It changes on each full minute. Click the clock to copy the date and time as the start of a file name, `2026-10-13_143215 - `, so you can paste it and type the name after it. The mod reads the time zone from macOS and checks it again each hour, so the change to and from summer time is shown. The version of the mod follows the clock after a middle dot. On the desktop it is a link to this README.
 
+When a newer version is on GitHub, an arrow and **🆕 v1.31.0** (the new number) follow the version: `v1.30.0 → 🆕 v1.31.0`. The mod checks at the start of a session and then once a day: it reads `plugin.json` on the `main` branch and sends no data about you. On the desktop, 🆕 is a link to the CHANGELOG. Point at it to see how to update: `claude plugin update file-copy-macos`, then `/reload-plugins`. Without a network, nothing shows.
+
 ### Fold the bar
 
 **↙️** at the right end of the 💡 Finder row folds the bar to one line: the target folder and **File copy ↗️**. Click **↗️** to open the bar again. It is in the same place as ↙️, so you do not need to move the mouse. This works on the desktop and in the terminal. The bar stays folded until you open it. In the terminal, Claude Code's own `[-]` (or Ctrl+X Ctrl+A) also hides the bar.

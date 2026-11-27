@@ -94,6 +94,27 @@ const joinPathParts = (words: string[]): string[] => {
 }
 
 /** Every path the text names, in order, duplicates removed. */
+// Whether version `a` ("1.31.0") is newer than `b`, by its numbers.
+export const isNewerVersion = (a: string, b: string): boolean => {
+  const left = a.split('.').map(Number)
+  const right = b.split('.').map(Number)
+
+  for (let at = 0; at < Math.max(left.length, right.length); at++) {
+    const x = left[at] ?? 0
+    const y = right[at] ?? 0
+
+    if (Number.isNaN(x) || Number.isNaN(y)) {
+      return false
+    }
+
+    if (x !== y) {
+      return x > y
+    }
+  }
+
+  return false
+}
+
 export const parsePaths = (text: string): string[] => {
   const lines = text
     .split(/\r?\n/)

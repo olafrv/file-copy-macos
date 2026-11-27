@@ -20,6 +20,7 @@ import {
   parseZone,
   toFieldText,
   viewEntries,
+  isNewerVersion,
 } from '../hooks/paths'
 
 const BAND = {
@@ -1475,6 +1476,12 @@ test('the Finder row shows the clock and the version on both surfaces; a click c
     return { value: ran(e.argv[0] === '/bin/date' ? '+0200 CEST\n' : '') }
   })
   on('fs.read', () => ({ value: JSON.stringify({ name: 'file-copy-macos', version: '9.8.7' }) }))
+  // GitHub has a newer version: 🆕 and its number follow the version.
+  const fetched: string[] = []
+  on('http.fetch', ($, e) => {
+    fetched.push(e.url)
+    return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ version: '9.10.0' }) } }
+  })
   const looks: unknown[] = []
   on('theme.set', ($, e) => {
     looks.push(e.overrideColorScheme)
@@ -1505,6 +1512,10 @@ test('the Finder row shows the clock and the version on both surfaces; a click c
     expect(runs.at(-1)).toEqual(['/usr/bin/open', '-a', 'Calendar'])
     await ui.select({ key: 'tools', value: 'calculator' })
     expect(runs.at(-1)).toEqual(['/usr/bin/open', '-a', 'Calculator'])
+    expect(fetched[0]).toContain('raw.githubusercontent.com/olafrv/file-copy-macos/main/')
+    const newer = await ui.find({ type: 'Text', text: /🆕 v9\.10\.0/ })
+    expect(newer).toBeDefined()
+
     // The look button beside 🧰 Tools (desktop only): 🌗 App > ☀️ Light >
     // 🌙 Dark > 🌗 App, its label the current look.
     looks.length = 0
@@ -1999,6 +2010,14 @@ test('the Tips switch shows the help tips, only where a label does not say enoug
     await ui.press({ key: 'list' })
     await ui.unmount()
   }
+})
+
+test('a version is newer by its numbers, not as text', () => {
+  expect(isNewerVersion('1.31.0', '1.30.0')).toBe(true)
+  expect(isNewerVersion('1.30.10', '1.30.9')).toBe(true)
+  expect(isNewerVersion('1.30.0', '1.30.0')).toBe(false)
+  expect(isNewerVersion('1.29.9', '1.30.0')).toBe(false)
+  expect(isNewerVersion('x', '1.30.0')).toBe(false)
 })
 
 test('a long Target path is shortened: first the text above the project, then the middle', async ($, on) => {

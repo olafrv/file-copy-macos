@@ -27,6 +27,7 @@ import {
   toFieldText,
   viewEntries,
   sessionMarkdown,
+  isNewerVersion,
 } from './paths'
 
 // The mod's version, read from its own plugin.json at session start.
@@ -105,6 +106,8 @@ const tipsAtom = atom({ plugin: 'file-copy-macos', key: 'tipsOn' } as const, fal
 // Folded with the bar's own ↙️ button: one line with ↗️ to open it again. It
 // works on every surface; the desktop has no [-] of its own.
 const isFolded = atom({ plugin: 'file-copy-macos', key: 'isFolded' } as const, false)
+// The newest version on GitHub (see checkLatest); null before it is known.
+const latest = atom({ plugin: 'file-copy-macos', key: 'latest' } as const, null as string | null)
 // The look the look button set (see LOOKS); App after a reload, as the engine
 // removes a mod's theme when the mod unloads.
 const lookAtom = atom({ plugin: 'file-copy-macos', key: 'look' } as const, 'app' as Look)
@@ -199,6 +202,11 @@ const pickScript = (kind: PickKind): string[] => [
 
 // Where the version links to: the README on GitHub. On the desktop only.
 const HELP_URL = 'https://github.com/olafrv/file-copy-macos#readme'
+// The newest release: plugin.json on main. A newer version than the one
+// loaded shows as 🆕 after the clock, a link to the CHANGELOG.
+const LATEST_URL = 'https://raw.githubusercontent.com/olafrv/file-copy-macos/main/.claude-plugin/plugin.json'
+const CHANGELOG_URL = 'https://github.com/olafrv/file-copy-macos/blob/main/CHANGELOG.md'
+const UPDATE_TIP = 'New version. Update: claude plugin update file-copy-macos, then /reload-plugins'
 
 // The backgrounds that tell table rows apart. Terminal: the theme's faint
 // background behind the person's own messages (a theme key, so it follows
@@ -1566,6 +1574,22 @@ const loadZone = async ($: EngineInterface) => {
 
 const MINUTE = 60_000
 const HOUR = 3_600_000
+const DAY = 86_400_000
+
+// Reads the newest version from GitHub; it sends nothing of the person. No
+// network or another answer: nothing shows, the band works the same.
+const checkLatest = async ($: EngineInterface) => {
+  try {
+    const { ok, text } = await $.http.fetch(LATEST_URL)
+    const found = ok ? JSON.parse(text).version : null
+
+    if (typeof found === 'string') {
+      await update($, latest, () => found)
+    }
+  } catch {
+    // Checked again tomorrow.
+  }
+}
 
 // Stores the time once a minute, on the minute, so the band redraws the
 // clock only then; the zone is asked again each hour, for summer time.
@@ -1604,6 +1628,10 @@ export const register: Register = (on, options) => {
     const savedTips = await $.store.get(TIPS_KEY).catch(() => undefined)
     await update($, tipsAtom, () => savedTips === true)
     await startClock($)
+    // At the start and once a day; the session does not wait for it.
+    await update($, latest, () => null)
+    void checkLatest($)
+    $.clock.every(DAY, () => void checkLatest($))
     await update($, last, () => null)
     await update($, subdir, () => '')
     await endSearch($)
@@ -1654,6 +1682,8 @@ export const register: Register = (on, options) => {
       )
     }
     const modVersion = await read($, version)
+    const newest = await read($, latest)
+    const newer = modVersion !== null && newest !== null && isNewerVersion(newest, modVersion) ? newest : null
     const shownMinute = await read($, clockNow)
     const offset = await read($, zoneOffset)
     const zone = await read($, zoneName)
@@ -2631,6 +2661,23 @@ export const register: Register = (on, options) => {
                 </Text>
               ) : (
                 modVersion !== null && <Text dimColor>{clock === null ? `v${modVersion}` : `· v${modVersion}`}</Text>
+              )}
+              {/* A newer version on GitHub: "→ 🆕" and its number, the desktop a link to
+                  the CHANGELOG; pointing at it shows how to update. */}
+              {newer !== null && (
+                <Box key="tip:update" flexShrink={0}>
+                  {e.surface === 'desktop' ? (
+                    <Text>
+                      {' → '}
+                      <Link href={CHANGELOG_URL}>{`🆕 v${newer}`}</Link>
+                    </Text>
+                  ) : (
+                    <Text>{`→ 🆕 v${newer}`}</Text>
+                  )}
+                  <Box position="absolute" top={-1} right={0} display="none" hover={{ display: 'flex' }}>
+                    <Text inverse={lines}>{` ${UPDATE_TIP} `}</Text>
+                  </Box>
+                </Box>
               )}
             </Box>
           )}

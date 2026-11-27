@@ -34,6 +34,7 @@ declare module 'claude-code' {
       tipsOn: boolean
       isFolded: boolean
       look: 'app' | 'light' | 'dark'
+      latest: string | null
       isListOpen: boolean
       entries: string[]
       sizes: { [name: string]: number }
