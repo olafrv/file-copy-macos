@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.30.0
+
+- ↙️ at the right end of the 💡 Finder row folds the bar to one line, on the desktop and in the terminal. The folded line shows the target folder and **File copy ↗️** in the same place, so a click opens the bar again without moving the mouse.
+- Desktop: a look button after 🧰 Tools changes the look of this session: 🌗 App, then ☀️ Light, then 🌙 Dark, then 🌗 App again. Use ☀️ Light, for example, so that text copied from the desktop app pastes in black in Confluence. The README shows the states.
+- Fewer toasts: a copy, 📋 Paste, 📸 Shot, 💾 Chat, 📝 Ren, 📅 Date, ❌ Delete, 📋 Copy, a click on the clock and the look button no longer show a toast on success. The copy result line, the table or the button show the result. Failures and hints still show a toast.
+- New tips: the clock says what a click copies, with an example; 📋 Copy says to paste with Cmd+V in Finder.
+- README: new screenshots.
+
 ## 1.29.0
 
 - 🧰 Tools is now a list at the end of the 🎯 Target row (📸 Shot, 💾 Chat, ✴️ Claude, 📅 Calendar, 🧮 Calculator) instead of a row of its own. The bar has one row less, so a page shows more items. In the terminal, open it with the keyboard: Ctrl+X, then Tab, then Enter (see the README).
