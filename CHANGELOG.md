@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.31.1
+
+- Desktop: a long folder name in the 🎯 Target row no longer pushes the look button to a next line. A folder name that is too wide is cut in the middle with "…". Pointing at the path still shows it whole.
+
 ## 1.31.0
 
 - Update notice: when GitHub has a newer version, the end of the 💡 Finder row shows `v1.30.0 → 🆕 v1.31.0`. The mod checks at the start of each session and then every 24 hours. It reads `plugin.json` on the `main` branch and sends no data about you. On the desktop, 🆕 is a link to the CHANGELOG. Pointing at it shows how to update. Without a network, nothing shows.
