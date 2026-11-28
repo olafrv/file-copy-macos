@@ -1814,16 +1814,25 @@ export const register: Register = (on, options) => {
     const pathParts = [baseName(root), ...(dir === '' ? [] : dir.split('/'))]
     // The part above the project never changes while one works in it: "…/"
     // stands for it; pointing at the path shows it whole.
-    const path = fitCrumbs(
-      '…/',
-      pathParts,
+    const pathWidth =
       // The buttons "[ ↗️ Open ]", "[ 📌 Locate ]" and "[ 📁 New folder ]" with
       // their gaps in the terminal (narrow: "[ 📁 New ]"), and the 🧰 Tools
       // list (about 15); about the same with the desktop's padding. On the
-      // desktop also the look button ("☀️ Light" with its padding).
-      e.props.bodyColumns - labelWidth - 1 - 27 - (narrow ? 11 : 18) - 15 - (lines ? 0 : 13),
-      lines ? 0 : 2,
-    )
+      // desktop also the look button: "☀️ Light" with its frame and padding,
+      // about 22.
+      e.props.bodyColumns - labelWidth - 1 - 27 - (narrow ? 11 : 18) - 15 - (lines ? 0 : 22)
+    const crumbExtra = lines ? 0 : 2
+    const path = fitCrumbs('…/', pathParts, pathWidth, crumbExtra)
+    // fitCrumbs keeps the last folder whole; a long name alone can still be
+    // too wide (for example a project folder with a long name). Then that
+    // name is cut in the middle with "…" to the room that is left.
+    const lastCrumb = path.crumbs[path.crumbs.length - 1]
+    const otherCells = path.crumbs
+      .slice(0, -1)
+      .reduce<number>((sum, c) => sum + 1 + (c === 'gap' ? 1 : [...(pathParts[c] ?? '')].length + crumbExtra), 0)
+    const lastRoom = Math.max(8, pathWidth - [...path.above].length - otherCells - crumbExtra)
+    const crumbLabel = (crumb: number) =>
+      crumb === lastCrumb ? fitName(pathParts[crumb] ?? '', lastRoom) : (pathParts[crumb] ?? '')
     // The desktop's buttons have a frame: buttons in rows one above the other
     // touched (they are taller than a row). A whole row keeps them apart; the
     // terminal needs none. On the desktop a row that does not fit wraps its
@@ -2046,7 +2055,7 @@ export const register: Register = (on, options) => {
                   ) : (
                     <Button
                       key={`crumb:${crumb}`}
-                      label={pathParts[crumb] ?? ''}
+                      label={crumbLabel(crumb)}
                       plain
                       dimColor={crumb < pathParts.length - 1}
                       onPress={() => openFolder($, pathParts.slice(1, crumb + 1).join('/'))}
